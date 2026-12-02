@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/app_theme.dart';
-import 'data/repositories/clinic_repository.dart';
-import 'logic/home/home_cubit.dart';
-import 'screens/home_screen.dart';
+import 'core/di/injection.dart';
+import 'domain/usecases/get_appointment_details.dart';
+import 'domain/usecases/get_home_feed.dart';
+import 'presentation/cubits/home/home_cubit.dart';
+import 'presentation/screens/home_screen.dart';
 
 void main() {
   SystemChrome.setSystemUIOverlayStyle(
@@ -15,25 +17,34 @@ void main() {
       statusBarBrightness: Brightness.light,
     ),
   );
-  runApp(Lab3App(repository: JsonClinicRepository()));
+  runApp(ClinicApp(dependencies: AppDependencies.remote()));
 }
 
-class Lab3App extends StatelessWidget {
-  const Lab3App({super.key, required this.repository});
+class ClinicApp extends StatelessWidget {
+  const ClinicApp({super.key, required this.dependencies});
 
-  final ClinicRepository repository;
+  final AppDependencies dependencies;
 
   @override
   Widget build(BuildContext context) {
+    // Use case-urile sunt disponibile în tot arborele de widget-uri.
     // HomeCubit e deasupra lui MaterialApp ca să fie accesibil
     // și din pagina de detalii (favorite sincronizate).
-    return BlocProvider(
-      create: (_) => HomeCubit(repository)..load(),
-      child: MaterialApp(
-        title: 'Lab 3 - State Management',
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(),
-        home: const HomeScreen(),
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<GetHomeFeed>.value(value: dependencies.getHomeFeed),
+        RepositoryProvider<GetAppointmentDetails>.value(
+          value: dependencies.getAppointmentDetails,
+        ),
+      ],
+      child: BlocProvider(
+        create: (context) => HomeCubit(context.read<GetHomeFeed>())..load(),
+        child: MaterialApp(
+          title: 'Lab 4 - REST API & Clean Architecture',
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(),
+          home: const HomeScreen(),
+        ),
       ),
     );
   }
